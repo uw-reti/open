@@ -7,6 +7,14 @@ BL TODOs:
 
 import numpy as np
 
+from parameters import (
+    FP_DESIGN_UPFRONT_FRACTION, 
+    FP_BUILD_UPFRONT_FRACTION, 
+    FP_DESIGN_REMAINING_FRACTION, 
+    FP_BUILD_REMAINING_FRACTION, 
+    LD_CAP_FRACTION,
+    )
+
 
 class PDSystems:
 
@@ -33,6 +41,12 @@ class PDSystems:
         self.ipd_contingency = inputs["ipd_contingency"]
         self.profit_margin = inputs["profit_margin"]
         self.ld_rate = inputs["ld_rate"]
+        self.fp_design_upfront_fraction = FP_DESIGN_UPFRONT_FRACTION
+        self.fp_build_upfront_fraction = FP_BUILD_UPFRONT_FRACTION
+        self.fp_design_remaining_fraction = FP_DESIGN_REMAINING_FRACTION
+        self.fp_build_remaining_fraction = FP_BUILD_REMAINING_FRACTION
+        self.ld_cap_fraction = LD_CAP_FRACTION
+        
 
         self.actual_design_progress = np.array(inputs["actual_design_progress"])
         self.actual_build_progress = np.array(inputs["actual_build_progress"])
@@ -295,8 +309,8 @@ class PDSystems:
             self.design_payout_year = self.build_payout_year
             self.design_target_payout_year = self.build_target_payout_year 
 
-        self.design_upfront = 0.25 * self.target_design_cost
-        self.build_upfront = 0.25 * self.target_build_cost
+        self.design_upfront = self.fp_design_upfront_fraction * self.target_design_cost
+        self.build_upfront = self.fp_build_upfront_fraction * self.target_build_cost
         
         self.fp_target_design_costs = self.distribute_progress_costs(
         self.target_design_progress,
@@ -350,7 +364,7 @@ class PDSystems:
         else:
             self.delay = max(0, self.build_payout_year - self.build_target_payout_year)
         # self.ld_penalty = 0    
-        self.ld_percent = min(0.10, self.delay * self.ld_rate)
+        self.ld_percent = min(self.ld_cap_fraction, self.delay * self.ld_rate) # create parameters file for inputs that,
         self.ld_penalty = self.ld_percent * self.target_build_cost
         #print(f"liquidated penalty amount is: {self.ld_penalty}")
 
@@ -371,14 +385,14 @@ class PDSystems:
             
             self.disc_om_costs[actor] = (self.om_costs[actor]) / ((1 + self.discount_rate) ** self.actual_year)
             self.fp_disc_costs[actor] = (self.disc_design_costs[actor] + self.disc_build_costs[actor] + self.disc_om_costs[actor])
-            self.design_remaining_amount[actor] = self.target_design_cost * 0.75 * self.percent_design[actor]
+            self.design_remaining_amount[actor] = self.target_design_cost * self.fp_design_remaining_fraction * self.percent_design[actor]
 
 
 
             # self.design_remaining_amount[actor] = np.sum(self.disc_target_design_costs[actor]) - self.design_upfront_payout[actor]
             # self.build_remaining_amount[actor] = np.sum(self.disc_target_build_costs[actor]) - self.build_upfront_payout[actor]           
     
-            self.build_remaining_amount[actor] = self.target_build_cost * 0.75 * self.percent_build[actor]
+            self.build_remaining_amount[actor] = self.target_build_cost * self.fp_build_remaining_fraction * self.percent_build[actor]
 
             #payouts per actor per phase
             self.design_upfront_payout_amount[actor] = (self.design_upfront_payout[actor]) * (1 + self.contingency) * (1 + self.profit_margin)
@@ -476,6 +490,7 @@ class PDSystems:
         #print(f"markup: {self.markup}")
 
         self.build_payout_year = self.build_completion_payout_year(self.actual_build_progress, self.actual_design_time, self.actual_build_time)
+        self.build_target_payout_year = self.build_completion_payout_year(self.target_build_progress, self.target_design_time, self.target_build_time)
 
 
 
@@ -483,7 +498,7 @@ class PDSystems:
             self.delay = self.actual_build_time
         else:
             self.delay = max(0, self.build_payout_year - self.build_target_payout_year)
-            self.ld_percent = min(0.10, self.delay * self.ld_rate)     #0.10 represents the cap on liqudated damages 
+            self.ld_percent = min(self.ld_cap_fraction, self.delay * self.ld_rate)     #0.10 represents the cap on liqudated damages 
             self.ld_penalty = 1 - self.ld_percent 
         # self.ld_penalty = 0
         #self.ld_penalty = self.delay * self.ld_rate  #self.target_build_cost

@@ -25,6 +25,7 @@ class TestPDSystems(unittest.TestCase):
         inputs["contingency"]=0.1
         inputs["profit_margin"]=0.1
         inputs["ipd_contingency"] = 0.1
+        inputs["ld_rate"] = 0.05
 
         inputs["actual_design_progress"]=[25,50,75,100]
         inputs["actual_build_progress"]=[25,50,75,100]
@@ -37,6 +38,7 @@ class TestPDSystems(unittest.TestCase):
         inputs["percent_revenue_to"]={"vendor": 0, "AE":0, "constructor":0, "utility":1}
         inputs["percent_pool_to"] = {"vendor": 0.1, "AE": 0.1, "constructor": 0.3, "utility": 0.5}
         inputs["actors"] = ["vendor", "AE", "constructor", "utility"]
+        self.inputs = inputs
         self.pd = PDSystems(inputs)
 
     def tearDown(self):
@@ -108,10 +110,10 @@ class TestPDSystems(unittest.TestCase):
     def test_NPV_for_fixed_price(self):
         self.pd.fixed_price()
         expected_NPV = {
-        "vendor": 49.1362,
-        "AE": 196.5448,
-        "constructor": 57.8835,
-        "utility": -2274.2666,
+        "vendor": 26.1175,
+        "AE": 104.4701,
+        "constructor": 55.3223,
+        "utility": -2156.6121,
          }
 
         for actor, expected in expected_NPV.items():
@@ -135,9 +137,9 @@ class TestPDSystems(unittest.TestCase):
     def test_NPV_for_IPD_(self):
         self.pd.ipd()
         expected_NPV = {
-        "vendor": 25.506,
-        "AE": 102.0239,
-        "constructor": 54.0269,
+        "vendor": 36.3114,
+        "AE": 36.3114,
+        "constructor": 108.9341,
         "utility": -2152.259,
          }
 
@@ -160,7 +162,188 @@ class TestPDSystems(unittest.TestCase):
         self.assertAlmostEqual(fp_total,cp_total,places = 3)
         self.assertAlmostEqual(fp_total,ipd_total,places = 3)
         
+    """Delayed build schedule below liquid damages cap"""
+    """Fixed-price tests"""
 
+    def test_NPV_for_fixed_price_delayed(self):
+        self.inputs["actual_build_progress"]=[25,50,75,85,100]
+        self.pd = PDSystems(self.inputs)
+        self.pd.fixed_price()
+        expected_NPV = {
+        "vendor": 15.1481,
+        "AE": 60.5922,
+        "constructor": 0.4750,
+        "utility": -2051.5962,
+         }
+
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+    
+    """Cost plus tests"""
+    
+    def test_NPV_for_cost_plus_delayed(self):
+        self.inputs["actual_build_progress"]=[25,50,75,85,100]
+        self.pd = PDSystems(self.inputs)
+        self.pd.cost_plus()
+        expected_NPV = {
+        "vendor": 29.3571,
+        "AE": 117.4283,
+        "constructor": 61.8293,
+        "utility": -2183.9956,
+         }
+
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+
+    """IPD test"""
+    def test_NPV_for_IPD_delayed(self):
+        self.inputs["actual_build_progress"]=[25,50,75,85,100]
+        self.pd = PDSystems(self.inputs)
+        self.pd.ipd()
+        expected_NPV = {
+        "vendor": 34.7106,
+        "AE": 34.7106,
+        "constructor": 104.1317,
+        "utility": -2148.9337,
+         }
+
+    """Delayed build schedule above liquid damages cap"""
+    """Fixed-price tests"""
+
+    def test_NPV_for_fixed_price_delayed_above_cap(self):
+        self.inputs["actual_build_progress"]=[10,20,25,50,75,85,100]
+        self.pd = PDSystems(self.inputs)
+        self.pd.fixed_price()
+        expected_NPV = {
+        "vendor": 14.0843,
+        "AE": 56.3370,
+        "constructor": -4.8441,
+        "utility": -1917.7809,
+         }
+
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+    
+    """Cost plus tests"""
+    
+    def test_NPV_for_cost_plus_delayed_above_cap(self):
+        self.inputs["actual_build_progress"]=[10,20,25,50,75,85,100]
+        self.pd = PDSystems(self.inputs)
+        self.pd.cost_plus()
+        expected_NPV = {
+        "vendor": 26.4202,
+        "AE": 105.6807,
+        "constructor": 51.6162,
+        "utility": -2035.9208,
+         }
+
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+
+    """IPD test"""
+    def test_NPV_for_IPD_delayed_above_cap(self):
+        self.inputs["actual_build_progress"]=[10,20,25,50,75,85,100]
+        self.pd = PDSystems(self.inputs)
+        self.pd.ipd()
+        expected_NPV = {
+        "vendor": 31.8559,
+        "AE": 31.8559,
+        "constructor": 95.5677,
+        "utility": -2011.4832,
+         }
+        
+    """Build overbudget """
+    """Fixed-price tests"""
+
+    def test_NPV_for_fixed_price_overbudget(self):
+        self.inputs["build_cost"]= 2400
+        self.pd = PDSystems(self.inputs)
+        self.pd.fixed_price()
+        expected_NPV = {
+        "vendor": -0.1752,
+        "AE": -0.7008,
+        "constructor": -76.1414,
+        "utility": -2156.6121,
+         }
+
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+    
+    """Cost plus tests"""
+    
+    def test_NPV_for_cost_plus_delayed_overbudget(self):
+        self.inputs["build_cost"]= 2400
+        self.pd = PDSystems(self.inputs)
+        self.pd.cost_plus()
+        expected_NPV = {
+        "vendor": 33.6611,
+        "AE": 134.6445,
+        "constructor": 78.8782,
+        "utility": -2480.8134,
+         }
+
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+
+    """IPD test"""
+    def test_NPV_for_IPD_delayed_overbudget(self):
+        self.inputs["build_cost"]= 2400
+        self.pd = PDSystems(self.inputs)
+        self.pd.ipd()
+        expected_NPV = {
+        "vendor": 14.7006,
+        "AE": 4.7006,
+        "constructor": 44.10179,
+        "utility": -2307.1325,
+         }
+
+    """Delayed build schedule above liquid damages cap and over budget"""
+    """Fixed-price tests"""
+
+    def test_NPV_for_fixed_price_delayed_above_cap_overbudget(self):
+        self.inputs["actual_build_progress"]=[10,20,25,50,75,85,100]
+        self.inputs["build_cost"]= 2400
+        self.pd = PDSystems(self.inputs)
+        self.pd.fixed_price()
+        expected_NPV = {
+        "vendor": -8.8563,
+        "AE": -35.4252,
+        "constructor": -119.54679,
+        "utility": -1917.7809,
+         }
+
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+    
+    """Cost plus tests"""
+    
+    def test_NPV_for_cost_plus_delayed_above_cap_overbudget(self):
+        self.inputs["actual_build_progress"]=[10,20,25,50,75,85,100]
+        self.inputs["build_cost"]= 2400
+        self.pd = PDSystems(self.inputs)
+        self.pd.cost_plus()
+        expected_NPV = {
+        "vendor": 28.4848,
+        "AE": 113.9393,
+        "constructor": 61.9395,
+        "utility": -2285.9727,
+         }
+
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+
+    """IPD test"""
+    def test_NPV_for_IPD_delayed_above_cap_overbudget(self):
+        self.inputs["actual_build_progress"]=[10,20,25,50,75,85,100]
+        self.inputs["build_cost"]= 2400
+        self.pd = PDSystems(self.inputs)
+        self.pd.ipd()
+        expected_NPV = {
+        "vendor": 14.7006,
+        "AE": 14.7006,
+        "constructor": 44.1018,
+        "utility": -2155.1121,
+         }
 
 if __name__ == "__main__":
     unittest.main()
