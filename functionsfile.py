@@ -41,6 +41,7 @@ class PDSystems:
         self.ipd_contingency = inputs["ipd_contingency"]
         self.profit_margin = inputs["profit_margin"]
         self.ld_rate = inputs["ld_rate"]
+        self.gov_ITC = inputs["gov_ITC"]
         self.fp_design_upfront_fraction = FP_DESIGN_UPFRONT_FRACTION
         self.fp_build_upfront_fraction = FP_BUILD_UPFRONT_FRACTION
         self.fp_design_remaining_fraction = FP_DESIGN_REMAINING_FRACTION
@@ -59,7 +60,7 @@ class PDSystems:
         self.percent_revenue_to = inputs["percent_revenue_to"]
         self.percent_pool_to = inputs["percent_pool_to"]
 
-        self.actors = ["vendor", "AE", "constructor", "utility"]
+        self.actors = ["vendor", "AE", "constructor", "utility", "government"]
 
         self.target_design_time = len(self.target_design_progress)
         self.target_build_time = len(self.target_build_progress)
@@ -385,6 +386,8 @@ class PDSystems:
             
             self.disc_om_costs[actor] = (self.om_costs[actor]) / ((1 + self.discount_rate) ** self.actual_year)
             self.fp_disc_costs[actor] = (self.disc_design_costs[actor] + self.disc_build_costs[actor] + self.disc_om_costs[actor])
+
+            # undiscounted remaining amounts 
             self.design_remaining_amount[actor] = self.target_design_cost * self.fp_design_remaining_fraction * self.percent_design[actor]
 
 
@@ -410,16 +413,36 @@ class PDSystems:
                 #print(f"build penalty is: {self.penalty}")
                 
                 
-                self.fp_nondisc_revenue[actor][0] += self.design_upfront_payout_amount[actor]
-                self.fp_nondisc_revenue[actor][self.design_payout_year] += self.fp_design_payout_amount[actor]
-                self.fp_nondisc_revenue[actor][self.design_payout_year] += self.build_upfront_payout_amount[actor]
-                self.fp_nondisc_revenue[actor][self.build_payout_year] += self.fp_build_payout_amount[actor]
+                # self.fp_nondisc_revenue[actor][0] += self.design_upfront_payout_amount[actor]
+                # self.fp_nondisc_revenue[actor][self.design_payout_year] += self.fp_design_payout_amount[actor]
+                # self.fp_nondisc_revenue[actor][self.design_payout_year] += self.build_upfront_payout_amount[actor]
+                # self.fp_nondisc_revenue[actor][self.build_payout_year] += self.fp_build_payout_amount[actor]
                 
-                self.fp_nondisc_revenue["utility"][0] -= self.design_upfront_payout_amount[actor]
-                self.fp_nondisc_revenue["utility"][self.design_payout_year] -= self.fp_design_payout_amount[actor]
-                self.fp_nondisc_revenue["utility"][self.design_payout_year] -= self.build_upfront_payout_amount[actor]
-                self.fp_nondisc_revenue["utility"][self.build_payout_year] -= self.fp_build_payout_amount[actor]
-            
+                # self.fp_nondisc_revenue["utility"][0] -= self.design_upfront_payout_amount[actor]
+                # self.fp_nondisc_revenue["utility"][self.design_payout_year] -= self.fp_design_payout_amount[actor]
+                # self.fp_nondisc_revenue["utility"][self.design_payout_year] -= self.build_upfront_payout_amount[actor]
+                # self.fp_nondisc_revenue["utility"][self.build_payout_year] -= self.fp_build_payout_amount[actor]
+
+                if actor not in ("utility", "government"):
+                    self.fp_nondisc_revenue[actor][0] += self.design_upfront_payout_amount[actor]
+                    self.fp_nondisc_revenue[actor][self.design_payout_year] += self.fp_design_payout_amount[actor]
+                    self.fp_nondisc_revenue[actor][self.design_payout_year] += self.build_upfront_payout_amount[actor]
+                    self.fp_nondisc_revenue[actor][self.build_payout_year] += self.fp_build_payout_amount[actor]
+
+                    #utility and government handling payouts 
+                    self.fp_nondisc_revenue["utility"][0] -= (1-self.gov_ITC) * self.design_upfront_payout_amount[actor]
+                    self.fp_nondisc_revenue["government"][0] -= self.gov_ITC * self.design_upfront_payout_amount[actor]
+
+                    self.fp_nondisc_revenue["utility"][self.design_payout_year] -= (1-self.gov_ITC) * self.fp_design_payout_amount[actor]
+                    self.fp_nondisc_revenue["government"][self.design_payout_year] -= self.gov_ITC * self.fp_design_payout_amount[actor]
+
+                    self.fp_nondisc_revenue["utility"][self.design_payout_year] -= (1-self.gov_ITC) * self.build_upfront_payout_amount[actor]
+                    self.fp_nondisc_revenue["government"][self.design_payout_year] -= self.gov_ITC * self.build_upfront_payout_amount[actor]
+                    
+                    self.fp_nondisc_revenue["utility"][self.build_payout_year] -= (1-self.gov_ITC) * self.fp_build_payout_amount[actor]
+                    self.fp_nondisc_revenue["government"][self.build_payout_year] -= self.gov_ITC * self.fp_build_payout_amount[actor]
+
+                    
             #utility rev: only begins after build completion + commissioning
             if self.build_payout_year is not None and self.build_payout_year >= 0:
                 revenue_start_actual = self.build_payout_year + self.commission_time
@@ -541,10 +564,12 @@ class PDSystems:
         
 
         for actor in self.actors: #need to break this line out, once the arrays have been formed
-            if actor == "utility":
+            #if actor == "utility":
+            if actor in ("utility", "government"):
                 continue
 
-            self.cp_disc_costs["utility"] += self.cp_disc_revenue[actor] #BL: utility has to pay the actor
+            self.cp_disc_costs["utility"] += (1-self.gov_ITC) * self.cp_disc_revenue[actor] #BL: utility has to pay the actor
+            self.cp_disc_costs["government"] += self.gov_ITC * self.cp_disc_revenue[actor]
         
         self.cp_nondisc_operating_revenue = {actor: np.zeros_like(self.actual_year, dtype=float) for actor in self.actors}
         self.cp_disc_operating_revenue = {actor: np.zeros_like(self.actual_year, dtype=float) for actor in self.actors}
@@ -819,7 +844,10 @@ class PDSystems:
         # print("disc costs", self.ipd_disc_costs)
 
         for actor in self.actors:
-            self.ipd_disc_costs["utility"] += self.ipd_disc_revenue[actor]
+            #self.ipd_disc_costs["utility"] += self.ipd_disc_revenue[actor]
+            if actor not in ("utility", "government"):
+                self.ipd_disc_costs["utility"] += (1-self.gov_ITC) * self.ipd_disc_revenue[actor] #BL: utility has to pay the actor
+                self.ipd_disc_costs["government"] += self.gov_ITC * self.ipd_disc_revenue[actor]
 
             self.ipd_net_disc[actor] = np.zeros_like(self.actual_year, dtype=float)
             self.ipd_net_disc[actor] = -self.ipd_disc_costs[actor] + self.ipd_disc_revenue[actor]

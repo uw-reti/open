@@ -18,13 +18,13 @@ from pathlib import Path
 
 import pandas as pd
 
-actors = ("vendor", "AE", "constructor", "utility")
+actors = ("vendor", "AE", "constructor", "utility", "government")
 pds = ("fixed_price", "cost_plus","ipd")
 
 
 def row_to_inputs(row):
-    if len(row) < 39:
-        raise ValueError("Each row needs 39 columns")
+    if len(row) < 45:
+        raise ValueError("Each row needs 45 columns")
 
     actual_design = [float(x) for x in row.iloc[14].split(",")]
     actual_build = [float(x) for x in row.iloc[15].split(",")]
@@ -58,33 +58,38 @@ def row_to_inputs(row):
             "AE": f(row.iloc[19]),
             "constructor": f(row.iloc[20]),
             "utility": f(row.iloc[21]),
-            #"government": f(row.iloc[22]),
+            "government":f(row.iloc[22]) ,
         },
         "percent_build": {
-            "vendor": f(row.iloc[22]),
-            "AE": f(row.iloc[23]),
-            "constructor": f(row.iloc[24]),
-            "utility": f(row.iloc[25]),
+            "vendor": f(row.iloc[23]),
+            "AE": f(row.iloc[24]),
+            "constructor": f(row.iloc[25]),
+            "utility": f(row.iloc[26]),
+            "government": f(row.iloc[27]),
         },
         "percent_OM_to": {
-            "vendor": f(row.iloc[26]),
-            "AE": f(row.iloc[27]),
-            "constructor": f(row.iloc[28]),
-            "utility": f(row.iloc[29]),
+            "vendor": f(row.iloc[28]),
+            "AE": f(row.iloc[29]),
+            "constructor": f(row.iloc[30]),
+            "utility": f(row.iloc[31]),
+            "government": f(row.iloc[32]),
         },
         "percent_revenue_to": {
-            "vendor": f(row.iloc[30]),
-            "AE": f(row.iloc[31]),
-            "constructor": f(row.iloc[32]),
-            "utility": f(row.iloc[33]),
+            "vendor": f(row.iloc[33]),
+            "AE": f(row.iloc[34]),
+            "constructor": f(row.iloc[35]),
+            "utility": f(row.iloc[36]),
+            "government": f(row.iloc[37]),
         },
         "percent_pool_to": {
-            "vendor": f(row.iloc[34]),
-            "AE": f(row.iloc[35]),
-            "constructor": f(row.iloc[36]),
-            "utility": f(row.iloc[37]),
+            "vendor": f(row.iloc[38]),
+            "AE": f(row.iloc[39]),
+            "constructor": f(row.iloc[40]),
+            "utility": f(row.iloc[41]),
+            "government": f(row.iloc[42]),
         },
-        "ld_rate": f(row.iloc[38]),
+        "ld_rate": f(row.iloc[43]),
+        "gov_ITC": f(row.iloc[44]),
     }
 
 
@@ -119,8 +124,8 @@ def main():
     output_csv = input_csv.with_name(input_csv.stem + "_results.csv")
 
     df = pd.read_csv(input_csv, dtype=str, keep_default_na=False)
-    if df.shape[1] < 39:
-        print(f"Error: run needs 39 columns, found {df.shape[1]}.")
+    if df.shape[1] < 45:
+        print(f"Error: run needs 45 columns, found {df.shape[1]}.")
         sys.exit(1)
 
     results = []

@@ -26,18 +26,19 @@ class TestPDSystems(unittest.TestCase):
         inputs["profit_margin"]=0.1
         inputs["ipd_contingency"] = 0.1
         inputs["ld_rate"] = 0.05
+        inputs["gov_ITC"] = 0
 
         inputs["actual_design_progress"]=[25,50,75,100]
         inputs["actual_build_progress"]=[25,50,75,100]
         inputs["target_design_progress"]=[25,50,75,100]
         inputs["target_build_progress"]=[25,50,75,100]
 
-        inputs["percent_design"] = {"vendor": 0.2, "AE": 0.8, "constructor": 0, "utility": 0}
-        inputs["percent_build"]  = {"vendor": 0.1, "AE": 0.4, "constructor": 0.5, "utility": 0}
-        inputs["percent_OM_to"]={"vendor": 0, "AE":0, "constructor":0, "utility":1}
-        inputs["percent_revenue_to"]={"vendor": 0, "AE":0, "constructor":0, "utility":1}
-        inputs["percent_pool_to"] = {"vendor": 0.1, "AE": 0.1, "constructor": 0.3, "utility": 0.5}
-        inputs["actors"] = ["vendor", "AE", "constructor", "utility"]
+        inputs["percent_design"] = {"vendor": 0.2, "AE": 0.8, "constructor": 0, "utility": 0, "government": 0}
+        inputs["percent_build"]  = {"vendor": 0.1, "AE": 0.4, "constructor": 0.5, "utility": 0, "government": 0}
+        inputs["percent_OM_to"]={"vendor": 0, "AE":0, "constructor":0, "utility":1, "government": 0}
+        inputs["percent_revenue_to"]={"vendor": 0, "AE":0, "constructor":0, "utility":1, "government": 0}
+        inputs["percent_pool_to"] = {"vendor": 0.1, "AE": 0.1, "constructor": 0.3, "utility": 0.5, "government": 0}
+        inputs["actors"] = ["vendor", "AE", "constructor", "utility", "government"]
         self.inputs = inputs
         self.pd = PDSystems(inputs)
 
