@@ -90,6 +90,7 @@ def row_to_inputs(row):
         },
         "ld_rate": f(row.iloc[43]),
         "gov_ITC": f(row.iloc[44]),
+        "gov_PTC": f(row.iloc[45]),
     }
 
 
@@ -119,12 +120,12 @@ def main():
     #this is where to change which inputs are plugged in
     #input_csv = Path("test_inputs_copy.csv")
     #input_csv = Path("test_inputs.csv")
-    input_csv = Path("experimenting_inputs.csv")
+    input_csv = Path("cost_risk_inputs_with_ld.csv")
     #input_csv = Path(r"C:\Users\Veronica\Downloads\bl_inputs.csv")
     output_csv = input_csv.with_name(input_csv.stem + "_results.csv")
 
     df = pd.read_csv(input_csv, dtype=str, keep_default_na=False)
-    if df.shape[1] < 45:
+    if df.shape[1] < 46:
         print(f"Error: run needs 45 columns, found {df.shape[1]}.")
         sys.exit(1)
 

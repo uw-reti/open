@@ -345,6 +345,57 @@ class TestPDSystems(unittest.TestCase):
         "constructor": 44.1018,
         "utility": -2155.1121,
          }
+    """Investment tax credit test"""
+    
+    """ITC for Fixed-price tests"""
+    def test_ITC_NPV_for_fixed_price(self):
+        self.inputs["gov_ITC"]= 0.46
+        self.pd = PDSystems(self.inputs)
+        self.pd.fixed_price()
+        expected_NPV = {
+        "vendor": 26.1175,
+        "AE": 104.4701,
+        "constructor": 55.3223,
+        "utility": -1054.9946,
+        "government": -1101.6175,
+         }
+
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+    
+    """ITC Cost plus tests"""
+    
+    def test_ITC_NPV_for_cost_plus(self):
+        self.inputs["gov_ITC"]= 0.46
+        self.pd = PDSystems(self.inputs)
+        self.pd.cost_plus()
+        expected_NPV = {
+        "vendor": 31.0319,
+        "AE": 124.1274,
+        "constructor": 65.7318,
+        "utility": -1073.8845,
+        "government": -1117.7089
+         }
+
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+
+    """ITC for IPD test"""
+    def test_ITC_NPV_for_IPD_(self):
+        self.inputs["gov_ITC"]= 0.46
+        self.pd = PDSystems(self.inputs)
+        self.pd.ipd()
+        expected_NPV = {
+        "vendor": 36.3114,
+        "AE": 36.3114,
+        "constructor": 108.9341,
+        "utility":-1052.6439,
+        "government": -1099.6151,
+         }
+
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+
 
 if __name__ == "__main__":
     unittest.main()

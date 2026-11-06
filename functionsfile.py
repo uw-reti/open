@@ -13,6 +13,7 @@ from parameters import (
     FP_DESIGN_REMAINING_FRACTION, 
     FP_BUILD_REMAINING_FRACTION, 
     LD_CAP_FRACTION,
+    TAX_RATE,
     )
 
 
@@ -42,11 +43,13 @@ class PDSystems:
         self.profit_margin = inputs["profit_margin"]
         self.ld_rate = inputs["ld_rate"]
         self.gov_ITC = inputs["gov_ITC"]
+        self.gov_PTC = inputs["gov_PTC"]
         self.fp_design_upfront_fraction = FP_DESIGN_UPFRONT_FRACTION
         self.fp_build_upfront_fraction = FP_BUILD_UPFRONT_FRACTION
         self.fp_design_remaining_fraction = FP_DESIGN_REMAINING_FRACTION
         self.fp_build_remaining_fraction = FP_BUILD_REMAINING_FRACTION
         self.ld_cap_fraction = LD_CAP_FRACTION
+        self.tax_rate = TAX_RATE
         
 
         self.actual_design_progress = np.array(inputs["actual_design_progress"])
@@ -123,6 +126,7 @@ class PDSystems:
         self.cp_nondisc_operating_revenue = {}
         self.cp_disc_operating_revenue = {}
         self.cp_disc_revenue_profit = {}
+
 
         self.nondisc_actual_costs = {}
         self.design_cost_variance = {}
@@ -321,7 +325,7 @@ class PDSystems:
         shares=self.percent_design,
         )
         
-        self.fp_target_design_costs = self.distribute_progress_costs(
+        self.fp_target_build_costs = self.distribute_progress_costs(
         self.target_build_progress,
         phase_cost=self.target_build_cost,
         phase_start=self.target_design_time,
@@ -374,8 +378,8 @@ class PDSystems:
             self.build_upfront_payout[actor] = (self.build_upfront * self.percent_build[actor])
 
             #non-discounted costs
-            self.om_costs[actor][self.mask_om] = (self.OM_per_year * self.percent_OM_to[actor])           
-            self.fp_nondisc_costs[actor] = (self.fp_design_costs[actor] + self.fp_build_costs[actor] + self.om_costs[actor])
+            #self.om_costs[actor][self.mask_om] = (self.OM_per_year * self.percent_OM_to[actor])           
+            self.fp_nondisc_costs[actor] = (self.fp_design_costs[actor] + self.fp_build_costs[actor]) #+ self.om_costs[actor])
             
             #discounted costs
             self.disc_design_costs[actor] = (self.fp_design_costs[actor]) / ((1 + self.discount_rate) ** self.actual_year)
@@ -384,8 +388,8 @@ class PDSystems:
             self.disc_target_design_costs[actor] = (self.fp_target_design_costs[actor]) / ((1 + self.discount_rate) ** self.actual_year)
             self.disc_target_build_costs[actor]  = (self.fp_target_design_costs[actor]) / ((1 + self.discount_rate) ** self.actual_year)
             
-            self.disc_om_costs[actor] = (self.om_costs[actor]) / ((1 + self.discount_rate) ** self.actual_year)
-            self.fp_disc_costs[actor] = (self.disc_design_costs[actor] + self.disc_build_costs[actor] + self.disc_om_costs[actor])
+            #self.disc_om_costs[actor] = (self.om_costs[actor]) / ((1 + self.discount_rate) ** self.actual_year)
+            self.fp_disc_costs[actor] = (self.disc_design_costs[actor] + self.disc_build_costs[actor]) #+ self.disc_om_costs[actor])
 
             # undiscounted remaining amounts 
             self.design_remaining_amount[actor] = self.target_design_cost * self.fp_design_remaining_fraction * self.percent_design[actor]
@@ -441,16 +445,25 @@ class PDSystems:
                     
                     self.fp_nondisc_revenue["utility"][self.build_payout_year] -= (1-self.gov_ITC) * self.fp_build_payout_amount[actor]
                     self.fp_nondisc_revenue["government"][self.build_payout_year] -= self.gov_ITC * self.fp_build_payout_amount[actor]
+            
+            
 
                     
             #utility rev: only begins after build completion + commissioning
             if self.build_payout_year is not None and self.build_payout_year >= 0:
                 revenue_start_actual = self.build_payout_year + self.commission_time
                 if revenue_start_actual < len(self.actual_year):
-                    self.fp_nondisc_revenue[actor][self.actual_year >= revenue_start_actual] = self.revenue_per_year * self.percent_revenue_to[actor]
+                    operating_revenue = self.revenue_per_year * self.percent_revenue_to["utility"]
+                    operating_om_costs = self.OM_per_year * self.percent_OM_to["utility"]
+                    tax = self.tax_rate * max(0.0, operating_revenue - operating_om_costs)
+                    op_mask = self.actual_year >= revenue_start_actual
+                    ptc_mask = op_mask & (self.actual_year < revenue_start_actual + 10)   #assuming utility benefits from Production Tax Credit for 10 years
+                    self.fp_nondisc_revenue["utility"][op_mask] = operating_revenue - operating_om_costs - tax
+                    self.fp_nondisc_revenue["utility"][ptc_mask] += self.gov_PTC
                 else:
                     # if revenue start beyond timeline, no revenue is recorded
                     pass
+        
 
         for actor in self.actors:
             #fixed price discounted revenues
@@ -532,10 +545,10 @@ class PDSystems:
 
 
         for actor in self.actors:
-            self.om_costs[actor] = np.zeros_like(self.actual_year, dtype=float)
-            self.om_costs[actor][self.mask_om] = (self.OM_per_year * self.percent_OM_to[actor])
+            #self.om_costs[actor] = np.zeros_like(self.actual_year, dtype=float)
+            #self.om_costs[actor][self.mask_om] = (self.OM_per_year * self.percent_OM_to[actor])
             
-            self.cp_nondisc_costs[actor] = (self.cp_design_costs[actor] + self.cp_build_costs[actor] + self.om_costs[actor])
+            self.cp_nondisc_costs[actor] = (self.cp_design_costs[actor] + self.cp_build_costs[actor])  #+ self.om_costs[actor])
             
             self.cp_disc_costs[actor] = np.zeros_like(self.actual_year, dtype=float)
             self.cp_disc_costs[actor] = np.array(self.cp_nondisc_costs[actor] / ((1 + self.discount_rate) ** self.actual_year))
@@ -574,13 +587,21 @@ class PDSystems:
         self.cp_nondisc_operating_revenue = {actor: np.zeros_like(self.actual_year, dtype=float) for actor in self.actors}
         self.cp_disc_operating_revenue = {actor: np.zeros_like(self.actual_year, dtype=float) for actor in self.actors}
 
+        #print(f"revenue: {self.cp_disc_revenue}")
+
         # Utility operational revenue (annual), starts only after build is completed + commissioning
         if self.build_payout_year is not None:
             self.revenue_start_actual = self.build_payout_year + self.commission_time
             if self.revenue_start_actual < len(self.actual_year):
-                for actor in self.actors:
-                    self.cp_nondisc_operating_revenue[actor][self.actual_year >= self.revenue_start_actual] += self.revenue_per_year * self.percent_revenue_to[actor]
-                    self.cp_disc_operating_revenue[actor] = self.cp_nondisc_operating_revenue[actor] / ((1 + self.discount_rate) ** self.actual_year)
+                operating_revenue = self.revenue_per_year * self.percent_revenue_to["utility"]
+                operating_om_costs = self.OM_per_year * self.percent_OM_to["utility"]
+                tax = self.tax_rate * max(0.0, operating_revenue - operating_om_costs)
+                op_mask = self.actual_year >= self.revenue_start_actual
+                ptc_mask = op_mask & (self.actual_year < self.revenue_start_actual + 10)   #assuming utility benefits from Production Tax Credit for 10 years
+                self.cp_nondisc_operating_revenue["utility"][op_mask] += (operating_revenue - operating_om_costs - tax)
+                self.cp_nondisc_operating_revenue["utility"][ptc_mask] += self.gov_PTC
+                    #self.dep_revenue = self.cp_nondisc_operating_revenue["utility"] * 0.05
+                self.cp_disc_operating_revenue["utility"] = self.cp_nondisc_operating_revenue["utility"] / ((1 + self.discount_rate) ** self.actual_year)
                     #cp_disc_utility_revenue *= markup #BL: should the markup be applied here?
             else:
                 # revenue start beyond timeline => no revenue recorded
@@ -588,6 +609,8 @@ class PDSystems:
         else:
             # build never completed -> no operational utility revenue
             pass
+
+        
 
         for actor in self.actors:
             self.cp_disc_revenue[actor] += self.cp_disc_operating_revenue[actor]
@@ -770,6 +793,12 @@ class PDSystems:
 
         #self.crossover_cost = self.target_ipd_cost
 
+        #print(f"build contingency {self.build_available_contingency_pool}")
+        #print(f"build profit {self.build_available_profit_pool}")
+
+        #print(f"design_contingency {self.design_available_contingency_pool}")
+        #print(f"design profit {self.design_available_profit_pool}")
+
         # crossedover = False
 
         for actor in self.actors:
@@ -816,11 +845,18 @@ class PDSystems:
                 self.bonus_rev[actor] = np.zeros_like(self.actual_year, dtype=float)"""
 
         self.ipd_nondisc_utility_revenue = np.zeros_like(self.actual_year, dtype = float)
+        self.ipd_disc_utility_revenue = np.zeros_like(self.actual_year, dtype = float)
 
         if self.build_payout_year is not None:
             self.revenue_start_actual = self.build_payout_year + self.commission_time
             if self.revenue_start_actual < len(self.actual_year):
-                self.ipd_nondisc_utility_revenue[self.actual_year >= self.revenue_start_actual] += self.revenue_per_year * self.percent_revenue_to["utility"]
+                operating_revenue = self.revenue_per_year * self.percent_revenue_to["utility"]
+                operating_om_costs = self.OM_per_year * self.percent_OM_to["utility"]
+                tax = self.tax_rate * max(0, operating_revenue - operating_om_costs)
+                op_mask = self.actual_year >= self.revenue_start_actual
+                ptc_mask = op_mask & (self.actual_year < self.revenue_start_actual + 10)
+                self.ipd_nondisc_utility_revenue[op_mask] = operating_revenue - operating_om_costs - tax
+                self.ipd_nondisc_utility_revenue[ptc_mask] += self.gov_PTC
                 self.ipd_disc_utility_revenue = self.ipd_nondisc_utility_revenue / ((1 + self.discount_rate) ** self.actual_year)
             else:
                 # revenue start beyond timeline => no revenue recorded
@@ -832,16 +868,17 @@ class PDSystems:
         for actor in self.actors:
             self.ipd_disc_revenue[actor] = self.ipd_nondisc_revenue[actor] / ((1 + self.discount_rate) ** self.actual_year)
 
-            self.om_costs[actor] = np.zeros_like(self.actual_year, dtype=float)
-            self.om_costs[actor][self.mask_om] = (self.OM_per_year * self.percent_OM_to[actor])
+            #self.om_costs[actor] = np.zeros_like(self.actual_year, dtype=float)
+            #self.om_costs[actor][self.mask_om] = (self.OM_per_year * self.percent_OM_to[actor])
             
-            self.ipd_nondisc_costs[actor] = (self.ipd_design_costs[actor] + self.ipd_build_costs[actor] + self.om_costs[actor])
+            self.ipd_nondisc_costs[actor] = (self.ipd_design_costs[actor] + self.ipd_build_costs[actor]) #+ self.om_costs[actor])
             
             self.ipd_disc_costs[actor] = np.zeros_like(self.actual_year, dtype=float)
             self.ipd_disc_costs[actor] = np.array(self.ipd_nondisc_costs[actor] / ((1 + self.discount_rate) ** self.actual_year))
 
         # print("disc rev", self.ipd_disc_revenue)
         # print("disc costs", self.ipd_disc_costs)
+        #print(f"ipd_revenue: {self.ipd_disc_revenue}")
 
         for actor in self.actors:
             #self.ipd_disc_costs["utility"] += self.ipd_disc_revenue[actor]
