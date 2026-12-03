@@ -455,7 +455,9 @@ class PDSystems:
                 if revenue_start_actual < len(self.actual_year):
                     operating_revenue = self.revenue_per_year * self.percent_revenue_to["utility"]
                     operating_om_costs = self.OM_per_year * self.percent_OM_to["utility"]
-                    tax = self.tax_rate * max(0.0, operating_revenue - operating_om_costs)
+                    depreciable_amount = (self.design_cost + self.build_cost) * (1.0 - 0.5 * self.gov_ITC)
+                    annual_depreciation = depreciable_amount / self.operating_time
+                    tax = self.tax_rate * max(0.0, operating_revenue - operating_om_costs - annual_depreciation)
                     op_mask = self.actual_year >= revenue_start_actual
                     ptc_mask = op_mask & (self.actual_year < revenue_start_actual + 10)   #assuming utility benefits from Production Tax Credit for 10 years
                     self.fp_nondisc_revenue["utility"][op_mask] = operating_revenue - operating_om_costs - tax
@@ -595,7 +597,9 @@ class PDSystems:
             if self.revenue_start_actual < len(self.actual_year):
                 operating_revenue = self.revenue_per_year * self.percent_revenue_to["utility"]
                 operating_om_costs = self.OM_per_year * self.percent_OM_to["utility"]
-                tax = self.tax_rate * max(0.0, operating_revenue - operating_om_costs)
+                depreciable_amount = (self.design_cost + self.build_cost) * (1.0 - 0.5 * self.gov_ITC)
+                annual_depreciation = depreciable_amount / self.operating_time
+                tax = self.tax_rate * max(0.0, operating_revenue - operating_om_costs - annual_depreciation)
                 op_mask = self.actual_year >= self.revenue_start_actual
                 ptc_mask = op_mask & (self.actual_year < self.revenue_start_actual + 10)   #assuming utility benefits from Production Tax Credit for 10 years
                 self.cp_nondisc_operating_revenue["utility"][op_mask] += (operating_revenue - operating_om_costs - tax)
@@ -852,7 +856,9 @@ class PDSystems:
             if self.revenue_start_actual < len(self.actual_year):
                 operating_revenue = self.revenue_per_year * self.percent_revenue_to["utility"]
                 operating_om_costs = self.OM_per_year * self.percent_OM_to["utility"]
-                tax = self.tax_rate * max(0, operating_revenue - operating_om_costs)
+                depreciable_amount = (self.design_cost + self.build_cost) * (1.0 - 0.5 * self.gov_ITC) # IRS rule: investment tax credit requires that the depreciable basis is reduced by half of the ITC percentage
+                annual_depreciation = depreciable_amount / self.operating_time # straight line depreciation 
+                tax = self.tax_rate * max(0.0, operating_revenue - operating_om_costs - annual_depreciation)
                 op_mask = self.actual_year >= self.revenue_start_actual
                 ptc_mask = op_mask & (self.actual_year < self.revenue_start_actual + 10)
                 self.ipd_nondisc_utility_revenue[op_mask] = operating_revenue - operating_om_costs - tax
