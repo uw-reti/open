@@ -614,9 +614,10 @@ class PDSystems:
                     #self.dep_revenue = self.cp_nondisc_operating_revenue["utility"] * 0.05
                 if self.gov_ITC > 0:
                     ITC_savings = self.gov_ITC * (self.design_cost + self.build_cost)
-                    self.cp_nondisc_revenue["utility"][self.revenue_start_actual] += ITC_savings
-                    self.cp_nondisc_revenue["government"][self.revenue_start_actual] -= ITC_savings
+                    self.cp_nondisc_operating_revenue["utility"][self.revenue_start_actual] += ITC_savings
+                    self.cp_nondisc_operating_revenue["government"][self.revenue_start_actual] -= ITC_savings
                 self.cp_disc_operating_revenue["utility"] = self.cp_nondisc_operating_revenue["utility"] / ((1 + self.discount_rate) ** self.actual_year)
+                self.cp_disc_operating_revenue["government"] = self.cp_nondisc_operating_revenue["government"] / ((1 + self.discount_rate) ** self.actual_year)
                     #cp_disc_utility_revenue *= markup #BL: should the markup be applied here?
             else:
                 # revenue start beyond timeline => no revenue recorded
