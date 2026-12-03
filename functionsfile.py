@@ -434,34 +434,40 @@ class PDSystems:
                     self.fp_nondisc_revenue[actor][self.build_payout_year] += self.fp_build_payout_amount[actor]
 
                     #utility and government handling payouts 
-                    self.fp_nondisc_revenue["utility"][0] -= (1-self.gov_ITC) * self.design_upfront_payout_amount[actor]
-                    self.fp_nondisc_revenue["government"][0] -= self.gov_ITC * self.design_upfront_payout_amount[actor]
+                    self.fp_nondisc_revenue["utility"][0] -= self.design_upfront_payout_amount[actor]
+                    #self.fp_nondisc_revenue["government"][0] -= self.gov_ITC * self.design_upfront_payout_amount[actor]
 
-                    self.fp_nondisc_revenue["utility"][self.design_payout_year] -= (1-self.gov_ITC) * self.fp_design_payout_amount[actor]
-                    self.fp_nondisc_revenue["government"][self.design_payout_year] -= self.gov_ITC * self.fp_design_payout_amount[actor]
+                    self.fp_nondisc_revenue["utility"][self.design_payout_year] -= self.fp_design_payout_amount[actor]
+                    #self.fp_nondisc_revenue["government"][self.design_payout_year] -= self.gov_ITC * self.fp_design_payout_amount[actor]
 
-                    self.fp_nondisc_revenue["utility"][self.design_payout_year] -= (1-self.gov_ITC) * self.build_upfront_payout_amount[actor]
-                    self.fp_nondisc_revenue["government"][self.design_payout_year] -= self.gov_ITC * self.build_upfront_payout_amount[actor]
+                    self.fp_nondisc_revenue["utility"][self.design_payout_year] -= self.build_upfront_payout_amount[actor]
+                    #self.fp_nondisc_revenue["government"][self.design_payout_year] -= self.gov_ITC * self.build_upfront_payout_amount[actor]
                     
-                    self.fp_nondisc_revenue["utility"][self.build_payout_year] -= (1-self.gov_ITC) * self.fp_build_payout_amount[actor]
-                    self.fp_nondisc_revenue["government"][self.build_payout_year] -= self.gov_ITC * self.fp_build_payout_amount[actor]
+                    self.fp_nondisc_revenue["utility"][self.build_payout_year] -= self.fp_build_payout_amount[actor]
+                    #self.fp_nondisc_revenue["government"][self.build_payout_year] -= self.gov_ITC * self.fp_build_payout_amount[actor]
             
             
 
                     
             #utility rev: only begins after build completion + commissioning
-            if self.build_payout_year is not None and self.build_payout_year >= 0:
+            if actor == "utility" and self.build_payout_year is not None and self.build_payout_year >= 0:
                 revenue_start_actual = self.build_payout_year + self.commission_time
                 if revenue_start_actual < len(self.actual_year):
                     operating_revenue = self.revenue_per_year * self.percent_revenue_to["utility"]
                     operating_om_costs = self.OM_per_year * self.percent_OM_to["utility"]
-                    depreciable_amount = (self.design_cost + self.build_cost) * (1.0 - 0.5 * self.gov_ITC)
+                    depreciable_amount = (self.design_cost + self.build_cost) * (1.0 - 0.5 * self.gov_ITC) #ITC reduces depreciable basis by 50% of ITC value
                     annual_depreciation = depreciable_amount / self.operating_time
                     tax = self.tax_rate * max(0.0, operating_revenue - operating_om_costs - annual_depreciation)
                     op_mask = self.actual_year >= revenue_start_actual
                     ptc_mask = op_mask & (self.actual_year < revenue_start_actual + 10)   #assuming utility benefits from Production Tax Credit for 10 years
                     self.fp_nondisc_revenue["utility"][op_mask] = operating_revenue - operating_om_costs - tax
                     self.fp_nondisc_revenue["utility"][ptc_mask] += self.gov_PTC
+                    if self.gov_ITC > 0:
+                        #ITC is meant to be applied to identified qualified costs and not necessarily the full design+build cost
+                        # but for simplicity we assume all costs are qualified. This can be refined later if needed.
+                        ITC_savings = self.gov_ITC * (self.design_cost + self.build_cost) 
+                        self.fp_nondisc_revenue["utility"][revenue_start_actual] += ITC_savings
+                        self.fp_nondisc_revenue["government"][revenue_start_actual] -= ITC_savings
                 else:
                     # if revenue start beyond timeline, no revenue is recorded
                     pass
@@ -484,6 +490,7 @@ class PDSystems:
             self.NPV[actor] = float(self.fp_NPV_timepath[actor][-1])
 
         self.project_NPV = sum(self.NPV.values())
+        #print(f"goverment revenue: {self.fp_nondisc_revenue['government']}")
 
 
 
@@ -583,8 +590,8 @@ class PDSystems:
             if actor in ("utility", "government"):
                 continue
 
-            self.cp_disc_costs["utility"] += (1-self.gov_ITC) * self.cp_disc_revenue[actor] #BL: utility has to pay the actor
-            self.cp_disc_costs["government"] += self.gov_ITC * self.cp_disc_revenue[actor]
+            self.cp_disc_costs["utility"] += self.cp_disc_revenue[actor] #BL: utility has to pay the actor
+            #self.cp_disc_costs["government"] += self.gov_ITC * self.cp_disc_revenue[actor]
         
         self.cp_nondisc_operating_revenue = {actor: np.zeros_like(self.actual_year, dtype=float) for actor in self.actors}
         self.cp_disc_operating_revenue = {actor: np.zeros_like(self.actual_year, dtype=float) for actor in self.actors}
@@ -605,6 +612,10 @@ class PDSystems:
                 self.cp_nondisc_operating_revenue["utility"][op_mask] += (operating_revenue - operating_om_costs - tax)
                 self.cp_nondisc_operating_revenue["utility"][ptc_mask] += self.gov_PTC
                     #self.dep_revenue = self.cp_nondisc_operating_revenue["utility"] * 0.05
+                if self.gov_ITC > 0:
+                    ITC_savings = self.gov_ITC * (self.design_cost + self.build_cost)
+                    self.cp_nondisc_revenue["utility"][self.revenue_start_actual] += ITC_savings
+                    self.cp_nondisc_revenue["government"][self.revenue_start_actual] -= ITC_savings
                 self.cp_disc_operating_revenue["utility"] = self.cp_nondisc_operating_revenue["utility"] / ((1 + self.discount_rate) ** self.actual_year)
                     #cp_disc_utility_revenue *= markup #BL: should the markup be applied here?
             else:
@@ -863,6 +874,10 @@ class PDSystems:
                 ptc_mask = op_mask & (self.actual_year < self.revenue_start_actual + 10)
                 self.ipd_nondisc_utility_revenue[op_mask] = operating_revenue - operating_om_costs - tax
                 self.ipd_nondisc_utility_revenue[ptc_mask] += self.gov_PTC
+                if self.gov_ITC > 0:
+                    ITC_savings = self.gov_ITC * (self.design_cost + self.build_cost)
+                    self.ipd_nondisc_utility_revenue[self.revenue_start_actual] += ITC_savings
+                    self.ipd_nondisc_revenue["government"][self.revenue_start_actual] -= ITC_savings
                 self.ipd_disc_utility_revenue = self.ipd_nondisc_utility_revenue / ((1 + self.discount_rate) ** self.actual_year)
             else:
                 # revenue start beyond timeline => no revenue recorded
@@ -889,8 +904,8 @@ class PDSystems:
         for actor in self.actors:
             #self.ipd_disc_costs["utility"] += self.ipd_disc_revenue[actor]
             if actor not in ("utility", "government"):
-                self.ipd_disc_costs["utility"] += (1-self.gov_ITC) * self.ipd_disc_revenue[actor] #BL: utility has to pay the actor
-                self.ipd_disc_costs["government"] += self.gov_ITC * self.ipd_disc_revenue[actor]
+                self.ipd_disc_costs["utility"] += self.ipd_disc_revenue[actor] #BL: utility has to pay the actor
+                #self.ipd_disc_costs["government"] += self.gov_ITC * self.ipd_disc_revenue[actor]
 
             self.ipd_net_disc[actor] = np.zeros_like(self.actual_year, dtype=float)
             self.ipd_net_disc[actor] = -self.ipd_disc_costs[actor] + self.ipd_disc_revenue[actor]
