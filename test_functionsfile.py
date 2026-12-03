@@ -27,6 +27,7 @@ class TestPDSystems(unittest.TestCase):
         inputs["ipd_contingency"] = 0.1
         inputs["ld_rate"] = 0.05
         inputs["gov_ITC"] = 0
+        inputs["gov_PTC"] = 0
 
         inputs["actual_design_progress"]=[25,50,75,100]
         inputs["actual_build_progress"]=[25,50,75,100]
@@ -104,7 +105,7 @@ class TestPDSystems(unittest.TestCase):
         self.assertAlmostEqual(result["AE"][0], expected["AE"][0])
         self.assertAlmostEqual(result["AE"][1], expected["AE"][1])
     
-      
+
 
     """Fixed-price tests"""
 
@@ -114,7 +115,7 @@ class TestPDSystems(unittest.TestCase):
         "vendor": 26.1175,
         "AE": 104.4701,
         "constructor": 55.3223,
-        "utility": -2156.6121,
+        "utility": -2129.5987,
          }
 
         for actor, expected in expected_NPV.items():
@@ -128,7 +129,7 @@ class TestPDSystems(unittest.TestCase):
         "vendor": 31.0319,
         "AE": 124.1274,
         "constructor": 65.7318,
-        "utility": -2191.5933,
+        "utility": -2164.5799,
          }
 
         for actor, expected in expected_NPV.items():
@@ -141,7 +142,7 @@ class TestPDSystems(unittest.TestCase):
         "vendor": 36.3114,
         "AE": 36.3114,
         "constructor": 108.9341,
-        "utility": -2152.259,
+        "utility": -2125.2456,
          }
 
         for actor, expected in expected_NPV.items():
@@ -174,7 +175,7 @@ class TestPDSystems(unittest.TestCase):
         "vendor": 15.1481,
         "AE": 60.5922,
         "constructor": 0.4750,
-        "utility": -2051.5962,
+        "utility": -2026.5837,
          }
 
         for actor, expected in expected_NPV.items():
@@ -190,7 +191,7 @@ class TestPDSystems(unittest.TestCase):
         "vendor": 29.3571,
         "AE": 117.4283,
         "constructor": 61.8293,
-        "utility": -2183.9956,
+        "utility": -2158.9831,
          }
 
         for actor, expected in expected_NPV.items():
@@ -205,7 +206,7 @@ class TestPDSystems(unittest.TestCase):
         "vendor": 34.7106,
         "AE": 34.7106,
         "constructor": 104.1317,
-        "utility": -2148.9337,
+        "utility": -2123.9212,
          }
 
     """Delayed build schedule above liquid damages cap"""
@@ -219,7 +220,7 @@ class TestPDSystems(unittest.TestCase):
         "vendor": 14.0843,
         "AE": 56.3370,
         "constructor": -4.8441,
-        "utility": -1917.7809,
+        "utility": -1896.3367,
          }
 
         for actor, expected in expected_NPV.items():
@@ -235,7 +236,7 @@ class TestPDSystems(unittest.TestCase):
         "vendor": 26.4202,
         "AE": 105.6807,
         "constructor": 51.6162,
-        "utility": -2035.9208,
+        "utility": -2014.4767,
          }
 
         for actor, expected in expected_NPV.items():
@@ -250,7 +251,7 @@ class TestPDSystems(unittest.TestCase):
         "vendor": 31.8559,
         "AE": 31.8559,
         "constructor": 95.5677,
-        "utility": -2011.4832,
+        "utility": -1990.0391,
          }
         
     """Build overbudget """
@@ -264,7 +265,7 @@ class TestPDSystems(unittest.TestCase):
         "vendor": -0.1752,
         "AE": -0.7008,
         "constructor": -76.1414,
-        "utility": -2156.6121,
+        "utility": -2129.5987,
          }
 
         for actor, expected in expected_NPV.items():
@@ -280,7 +281,7 @@ class TestPDSystems(unittest.TestCase):
         "vendor": 33.6611,
         "AE": 134.6445,
         "constructor": 78.8782,
-        "utility": -2480.8134,
+        "utility": -2453.7999,
          }
 
         for actor, expected in expected_NPV.items():
@@ -293,10 +294,14 @@ class TestPDSystems(unittest.TestCase):
         self.pd.ipd()
         expected_NPV = {
         "vendor": 14.7006,
-        "AE": 4.7006,
-        "constructor": 44.10179,
-        "utility": -2307.1325,
+        "AE": 14.7006,
+        "constructor": 44.1018,
+        "utility": -2280.1191,
          }
+
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+
 
     """Delayed build schedule above liquid damages cap and over budget"""
     """Fixed-price tests"""
@@ -310,7 +315,7 @@ class TestPDSystems(unittest.TestCase):
         "vendor": -8.8563,
         "AE": -35.4252,
         "constructor": -119.54679,
-        "utility": -1917.7809,
+        "utility": -1896.3367,
          }
 
         for actor, expected in expected_NPV.items():
@@ -327,7 +332,7 @@ class TestPDSystems(unittest.TestCase):
         "vendor": 28.4848,
         "AE": 113.9393,
         "constructor": 61.9395,
-        "utility": -2285.9727,
+        "utility": -2264.5286,
          }
 
         for actor, expected in expected_NPV.items():
@@ -343,21 +348,27 @@ class TestPDSystems(unittest.TestCase):
         "vendor": 14.7006,
         "AE": 14.7006,
         "constructor": 44.1018,
-        "utility": -2155.1121,
+        "utility": -2133.6679,
          }
+        
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+
+
+
     """Investment tax credit test"""
     
     """ITC for Fixed-price tests"""
     def test_ITC_NPV_for_fixed_price(self):
-        self.inputs["gov_ITC"]= 0.46
+        self.inputs["gov_ITC"]= 0.30
         self.pd = PDSystems(self.inputs)
         self.pd.fixed_price()
         expected_NPV = {
         "vendor": 26.1175,
         "AE": 104.4701,
         "constructor": 55.3223,
-        "utility": -1054.9946,
-        "government": -1101.6175,
+        "utility": -1679.3746,
+        "government": -450.2241,
          }
 
         for actor, expected in expected_NPV.items():
@@ -366,15 +377,15 @@ class TestPDSystems(unittest.TestCase):
     """ITC Cost plus tests"""
     
     def test_ITC_NPV_for_cost_plus(self):
-        self.inputs["gov_ITC"]= 0.46
+        self.inputs["gov_ITC"]= 0.30
         self.pd = PDSystems(self.inputs)
         self.pd.cost_plus()
         expected_NPV = {
         "vendor": 31.0319,
         "AE": 124.1274,
         "constructor": 65.7318,
-        "utility": -1073.8845,
-        "government": -1117.7089
+        "utility": -1714.3558,
+        "government": -450.2241,
          }
 
         for actor, expected in expected_NPV.items():
@@ -382,15 +393,65 @@ class TestPDSystems(unittest.TestCase):
 
     """ITC for IPD test"""
     def test_ITC_NPV_for_IPD_(self):
-        self.inputs["gov_ITC"]= 0.46
+        self.inputs["gov_ITC"]= 0.30
         self.pd = PDSystems(self.inputs)
         self.pd.ipd()
         expected_NPV = {
         "vendor": 36.3114,
         "AE": 36.3114,
         "constructor": 108.9341,
-        "utility":-1052.6439,
-        "government": -1099.6151,
+        "utility":-1675.0215,
+        "government": -450.2241,
+         }
+    
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)        
+
+
+    """Production tax credit test"""
+
+    """Fixed-price test"""
+    def test_PTC_NPV_for_fixed_price(self):
+        self.inputs["gov_PTC"]= 50
+        self.pd = PDSystems(self.inputs)
+        self.pd.fixed_price()
+        expected_NPV = {
+        "vendor": 26.1175,
+        "AE": 104.4701,
+        "constructor": 55.3223,
+        "utility":-1948.3363,
+        "government": 0,
+         }
+        
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+    
+    """Cost-plus test"""
+    def test_PTC_NPV_for_cost_plus(self):
+        self.inputs["gov_PTC"]= 50
+        self.pd = PDSystems(self.inputs)
+        self.pd.cost_plus()
+        expected_NPV = {
+        "vendor": 31.0319,
+        "AE": 124.1274,
+        "constructor": 65.7318,
+        "utility":-1983.3175,
+        "government": 0,
+         }
+        for actor, expected in expected_NPV.items():
+            self.assertAlmostEqual(self.pd.NPV[actor], expected, places=3)
+
+    """IPD test"""
+    def test_PTC_NPV_for_IPD(self):
+        self.inputs["gov_PTC"]= 50
+        self.pd = PDSystems(self.inputs)
+        self.pd.ipd()
+        expected_NPV = {
+        "vendor": 36.3114,
+        "AE": 36.3114,
+        "constructor": 108.9341,
+        "utility":-1943.9832,
+        "government": 0,
          }
 
         for actor, expected in expected_NPV.items():
